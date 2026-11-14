@@ -6,6 +6,9 @@ ButterCut has no version numbers. Changes ship as they're finished, and this fil
 
 ## November 2026
 
+### Added
+- **Per-clip speed.** Any video clip in a cut can play faster or slower — `speed: 400` timelapses 28 seconds of footage into 7, `speed: 50` plays it at half speed — exported to Final Cut, Premiere, and Resolve, with the clip's audio following the picture. DaVinci Resolve brings sped-up clips in from the default export as compound clips; export with `--editor resolve_legacy` for plain clips.
+
 ### Changed
 - Improved how exported timelines are named: each one now carries its cut's name instead of its first clip's filename, and Final Cut files it in an event named after the library.
 
