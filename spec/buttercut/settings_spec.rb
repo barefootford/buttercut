@@ -83,6 +83,15 @@ RSpec.describe Settings do
       with_settings("export_copy_dir:\n") { |s| expect(s.export_copy_dir).to eq('~/Desktop') }
     end
 
+    it 'accepts absolute and home folders but not relative or ~name ones' do
+      expect(Settings.folder_path?('/Volumes/Shoot')).to be(true)
+      expect(Settings.folder_path?('~')).to be(true)
+      expect(Settings.folder_path?('~/Movies/Exports')).to be(true)
+      expect(Settings.folder_path?('exports')).to be(false)
+      expect(Settings.folder_path?('~Desktop')).to be(false)
+      expect(Settings.folder_path?('  ')).to be(false)
+    end
+
     it 'knows whether the user has answered the copy question' do
       with_settings("whisper_model: small\n") { |s| expect(s.export_copy_answered?).to be(false) }
       with_settings("save_to_desktop_after_export: false\n") { |s| expect(s.export_copy_answered?).to be(true) }

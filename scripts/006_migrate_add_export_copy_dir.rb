@@ -42,7 +42,11 @@ def migrate_library(library_path)
   lines.insert(anchor + 1, "export_copy_dir:\n")
   new_content = lines.join
 
-  parsed = YAML.load(new_content, permitted_classes: [Date, Time, Symbol])
+  parsed = begin
+    YAML.load(new_content, permitted_classes: [Date, Time, Symbol])
+  rescue Psych::SyntaxError
+    nil
+  end
   unless parsed.is_a?(Hash) && parsed.key?('export_copy_dir') && parsed['export_copy_dir'].nil?
     puts '  ✗ Insert produced unexpected YAML; refusing to write'
     return false

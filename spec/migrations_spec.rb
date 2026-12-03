@@ -782,8 +782,6 @@ RSpec.describe 'Migration scripts' do
     end
   end
 
-  # ─── migrate_all.rb orchestrator ───
-
   # ─── 006: add export_copy_dir ───
 
   describe '006_migrate_add_export_copy_dir' do
@@ -824,12 +822,20 @@ RSpec.describe 'Migration scripts' do
       expect(read_yaml['export_copy_dir']).to eq('~/Movies/Wedding')
     end
 
+    it 'refuses to write, without raising, when the file is malformed YAML' do
+      write_yaml("library_name: test-lib\nlanguage: english\nuser_context: \"unclosed\nmedia: []\n")
+      expect(migrate).to be false
+      expect(read_raw).not_to include('export_copy_dir')
+    end
+
     it 'skips a file with no setup keys to anchor on' do
       write_yaml("library_name: test-lib\nmedia: []\n")
       expect(migrate).to be false
       expect(read_yaml).not_to have_key('export_copy_dir')
     end
   end
+
+  # ─── migrate_all.rb orchestrator ───
 
   describe 'migrate_all' do
     let(:script_path) { File.expand_path('../scripts/migrate_all.rb', __dir__) }

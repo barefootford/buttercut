@@ -492,32 +492,47 @@ class Library
     dir unless dir.empty?
   end
 
+  FOLDER_EXAMPLE = '~/Movies/Exports' # shown in folder-setting errors
+
   # Where the cut skill copies a finished export, as a JSON-ready hash:
-  #   folder — absolute path, or nil when copying is off
-  #   from   — 'library' (this library's export_copy_dir wins) or 'settings'
+  #   folder — absolute path, or nil when copying is off or the setting is broken
+  #   from   — 'library' (this library's export_copy_dir wins, even when global
+  #            copies are off) or 'settings'
   #   exists — whether that folder is there right now (a drive can be unplugged)
   #   ask    — the user was never asked about copies; ask before copying
+  #   error  — why a set folder can't be used (a hand-edited relative path), or nil
   def export_copy(settings: Settings.load)
     own = export_copy_dir
-    folder, from = if own then [own, 'library']
-                   elsif settings.save_to_desktop_after_export then [settings.export_copy_dir, 'settings']
-                   end
-    folder &&= File.expand_path(folder)
+    setting, from = if own then [own, 'library']
+                    elsif settings.save_to_desktop_after_export then [settings.export_copy_dir, 'settings']
+                    end
+    folder = setting && Library.expand_folder(setting)
+    error = if setting && folder.nil?
+              where = from == 'library' ? "this library's library.yaml" : 'libraries/settings.yaml'
+              "export_copy_dir in #{where} isn't a full folder path (like #{FOLDER_EXAMPLE}): #{setting}"
+            end
     {
       'folder' => folder,
       'from' => from,
       'exists' => !folder.nil? && Dir.exist?(folder),
-      'ask' => own.nil? && !settings.export_copy_answered?
+      'ask' => own.nil? && !settings.export_copy_answered?,
+      'error' => error
     }
   end
 
-  # Folder settings must be absolute or start with ~, so they never depend on
-  # the directory ButterCut happens to run from. Blank clears.
+  # Folder settings must be absolute or under the home folder, so they never
+  # depend on the directory ButterCut happens to run from. Blank clears.
   def self.validate_folder!(value, name: 'export_copy_dir')
-    dir = value.to_s.strip
-    return if dir.empty? || dir.start_with?('~') || File.absolute_path?(dir)
+    return if value.to_s.strip.empty? || Settings.folder_path?(value)
 
-    raise ArgumentError, "#{name} must be a full folder path (starting with / or ~), got: #{value}"
+    raise ArgumentError, "#{name} must be a full folder path, like #{FOLDER_EXAMPLE} (got: #{value})"
+  end
+
+  # A folder setting as an absolute path, or nil when it can't be resolved.
+  def self.expand_folder(value)
+    Settings.folder_path?(value) ? File.expand_path(value.to_s.strip) : nil
+  rescue ArgumentError # e.g. ~ with no HOME
+    nil
   end
 
   # Update any subset of the editable metadata fields. Omitted (nil) fields are
