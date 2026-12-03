@@ -19,6 +19,7 @@ class Settings
 
   DEFAULT_PARALLEL_JOBS = 2 # WhisperX is RAM-hungry; 2 is the safe default.
   DEFAULT_EXPORT_COPY_DIR = '~/Desktop'
+  FOLDER_EXAMPLE = '~/Movies/Exports' # shown in folder-setting errors
 
   # What the user told us to do with error reports. Absent from settings.yaml
   # means we haven't asked yet — the report-bug skill asks and writes it.
@@ -35,6 +36,25 @@ class Settings
 
     dir == '~' || dir.match?(Platform.windows? ? %r{\A~[/\\]} : %r{\A~/}) || File.absolute_path?(dir)
   end
+
+  # A folder setting as written, stripped, or nil when blank (blank clears).
+  # Raises when it isn't a #folder_path?, so nothing that depends on the working
+  # directory ever gets saved.
+  def self.folder!(value, name: 'export_copy_dir')
+    dir = present(value)
+    return dir if dir.nil? || folder_path?(dir)
+
+    raise ArgumentError, "#{name} must be a full folder path, like #{FOLDER_EXAMPLE} (got: #{dir})"
+  end
+
+  # A folder setting as an absolute path, or nil when it can't be resolved.
+  def self.expand_folder(value)
+    folder_path?(value) ? File.expand_path(value.to_s.strip) : nil
+  rescue ArgumentError # e.g. ~ with no HOME
+    nil
+  end
+
+  def self.present(value) = (s = value.to_s.strip).empty? ? nil : s
 
   def initialize(path: PATH)
     @data = File.exist?(path) ? (YAML.safe_load_file(path) || {}) : {}
@@ -98,7 +118,7 @@ class Settings
 
   private
 
-  def present(value) = (s = value.to_s.strip).empty? ? nil : s
+  def present(value) = Settings.present(value)
 
   def boolean(key, default:)
     value = @data[key]

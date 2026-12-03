@@ -92,6 +92,13 @@ RSpec.describe Settings do
       expect(Settings.folder_path?('  ')).to be(false)
     end
 
+    it 'strips a valid folder, clears a blank one, and rejects the rest by name' do
+      expect(Settings.folder!(' ~/Movies/Exports ')).to eq('~/Movies/Exports')
+      expect(Settings.folder!('  ')).to be_nil
+      expect { Settings.folder!('exports', name: 'Export copy folder') }
+        .to raise_error(ArgumentError, /\AExport copy folder must be a full folder path, like ~\/Movies\/Exports/)
+    end
+
     it 'knows whether the user has answered the copy question' do
       with_settings("whisper_model: small\n") { |s| expect(s.export_copy_answered?).to be(false) }
       with_settings("save_to_desktop_after_export: false\n") { |s| expect(s.export_copy_answered?).to be(true) }
