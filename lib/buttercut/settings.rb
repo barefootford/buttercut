@@ -26,6 +26,16 @@ class Settings
 
   def self.load(path: PATH) = new(path: path)
 
+  # Can a folder setting be resolved wherever ButterCut runs? An absolute path,
+  # or one under the home folder (~, ~/…; ~\… too on Windows). Relative paths and
+  # ~otheruser are out: they depend on the working directory or another account.
+  def self.folder_path?(value)
+    dir = value.to_s.strip
+    return false if dir.empty?
+
+    dir == '~' || dir.match?(Platform.windows? ? %r{\A~[/\\]} : %r{\A~/}) || File.absolute_path?(dir)
+  end
+
   def initialize(path: PATH)
     @data = File.exist?(path) ? (YAML.safe_load_file(path) || {}) : {}
   end
