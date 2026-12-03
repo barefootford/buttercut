@@ -98,7 +98,7 @@ ruby lib/buttercut/library.rb <name> update_metadata user_context          "crea
 ruby lib/buttercut/library.rb <name> update_metadata language              english
 ruby lib/buttercut/library.rb <name> update_metadata editor                fcpx        # fcpx | premiere | resolve
 ruby lib/buttercut/library.rb <name> update_metadata transcript_refinement false       # true | false
-ruby lib/buttercut/library.rb <name> update_metadata export_copy_dir       "~/Movies/Wedding 94"   # "" to follow the global setting
+ruby lib/buttercut/library.rb <name> update_metadata export_location       "~/Movies/Wedding 94"   # "" to follow the global setting
 ```
 
 `add_media` appends videos and images alike — the type (and therefore which
@@ -113,8 +113,8 @@ source footage on disk.
 (`language`, `editor`, `transcript_refinement`) — handy when resuming a
 library whose config was never filled in. `editor` is validated against
 `fcpx|premiere|resolve` and `transcript_refinement` is coerced to a real
-boolean. `export_copy_dir` takes a full folder path (starting with `/` or `~`)
-and overrides the global `export_copy_dir` for this library's exports; `""`
+boolean. `export_location` takes a full folder path (starting with `/` or `~`)
+and overrides the global `export_location` for this library's exports; `""`
 clears it. `ruby lib/buttercut/library.rb <name> export_copy` prints where the
 next export's copy should go — see step 7 of `skills/cut/SKILL.md`.
 

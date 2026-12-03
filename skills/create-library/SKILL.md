@@ -1,6 +1,6 @@
 ---
 name: create-library
-description: Create a new ButterCut library. Gather library info (name, footage location, language, transcript proofreading) and scaffold the library. Use when the user wants to start a **new** library. Libraries are containers of footage and footage analysis (transcripts, contact sheets, etc). User's may also refer to Libraries as "projects" or similiar. Ask them to confirm if they want a new Library (footage container) or just a new cut (roughcut, select, etc) if unsure.
+description: Create a new ButterCut library. Gather library info (name, footage location, language, transcript proofreading, export location) and scaffold the library. Use when the user wants to start a **new** library. Libraries are containers of footage and footage analysis (transcripts, contact sheets, etc). User's may also refer to Libraries as "projects" or similiar. Ask them to confirm if they want a new Library (footage container) or just a new cut (roughcut, select, etc) if unsure.
 ---
 
 # Skill: Create Library (parent brief)
@@ -61,6 +61,11 @@ Ask the user these questions one at a time — never all at once.
    - Options: "Yes — Recommended (Use Claude to refine video understanding)" and "No".
    - Save the boolean to `transcript_refinement` in library.yaml (true for Yes, false for No). Default to `true` if the user skips.
 
+5. **Where should this library's exports be copied?**
+   - After each export ButterCut drops a copy of the timeline file somewhere easy to find. Read `save_to_location` and `export_location` from `libraries/settings.yaml` (a blank `export_location` means the Desktop). If `save_to_location` is `false`, skip this question.
+   - `AskUserQuestion` with options: "Your default location ([export_location, or Desktop])" and "Somewhere specific for this project" (they name or drag in a folder, such as the shoot's project folder).
+   - For a specific folder, pass it as `export_location:` in the create call below. Paths must be absolute or start with `~/`. For the default, leave it out.
+
 Read the `editor` from `libraries/settings.yaml` — you'll pass it into the create call next.
 
 ## Step 3 — Create the library
@@ -73,10 +78,11 @@ ruby -e "require_relative 'lib/buttercut/library'; \
     language: 'en', \
     editor: 'fcpx', \
     transcript_refinement: true, \
+    export_location: '~/Projects/Wedding', \
     media_paths: ['/abs/foo.mov', '/abs/title-card.png'])"
 ```
 
-Each video entry starts with empty `transcript`, `contact_sheet`, and `summary` — empty means "todo", filename presence means "done." Image entries get only an empty `summary` (no transcript, contact sheet, or duration — stills are timeless).
+Leave out `export_location` (or pass `nil`) when the library uses the default location. Each video entry starts with empty `transcript`, `contact_sheet`, and `summary` — empty means "todo", filename presence means "done." Image entries get only an empty `summary` (no transcript, contact sheet, or duration — stills are timeless).
 
 ## Step 4 — Hand off to process-library
 

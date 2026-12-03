@@ -18,7 +18,7 @@ class Settings
   PATH = File.expand_path('../../libraries/settings.yaml', __dir__)
 
   DEFAULT_PARALLEL_JOBS = 2 # WhisperX is RAM-hungry; 2 is the safe default.
-  DEFAULT_EXPORT_COPY_DIR = '~/Desktop'
+  DEFAULT_EXPORT_LOCATION = '~/Desktop'
   FOLDER_EXAMPLE = '~/Movies/Exports' # shown in folder-setting errors
 
   # What the user told us to do with error reports. Absent from settings.yaml
@@ -40,7 +40,7 @@ class Settings
   # A folder setting as written, stripped, or nil when blank (blank clears).
   # Raises when it isn't a #folder_path?, so nothing that depends on the working
   # directory ever gets saved.
-  def self.folder!(value, name: 'export_copy_dir')
+  def self.folder!(value, name: 'export_location')
     dir = present(value)
     return dir if dir.nil? || folder_path?(dir)
 
@@ -77,18 +77,18 @@ class Settings
     value
   end
 
-  # Copy each export to a second folder for easy import? The key predates the
-  # folder setting, hence "desktop" in its name; the copy goes to
-  # #export_copy_dir. On unless the user turned it off.
-  def save_to_desktop_after_export = boolean('save_to_desktop_after_export', default: true)
+  # Copy each export to the export location for easy import? On unless the user
+  # turned it off. A settings.yaml from before December 2026 has the old
+  # save_to_desktop_after_export key instead, which means the same thing.
+  def save_to_location
+    boolean('save_to_location', default: boolean('save_to_desktop_after_export', default: true))
+  end
 
-  # False only for a settings.yaml that predates the copy question — the cut
-  # skill asks the user once and writes the answer.
-  def export_copy_answered? = !@data['save_to_desktop_after_export'].nil?
-
-  # Where that copy goes by default, unexpanded (~ intact). A library's own
-  # export_copy_dir overrides it (Library#export_copy).
-  def export_copy_dir = present(@data['export_copy_dir']) || DEFAULT_EXPORT_COPY_DIR
+  # The folder the user chose for export copies, as written (~ intact), or nil
+  # when they haven't chosen one: copies then go to DEFAULT_EXPORT_LOCATION and
+  # the cut skill mentions that they can pick a place. A library's own
+  # export_location overrides it (Library#export_copy).
+  def export_location = present(@data['export_location'])
 
   # Opt-in flags for features still in testing, as a name→bool map. Which
   # features exist is the edition's business — Settings only stores and reports.

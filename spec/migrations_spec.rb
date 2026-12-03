@@ -782,16 +782,16 @@ RSpec.describe 'Migration scripts' do
     end
   end
 
-  # ─── 006: add export_copy_dir ───
+  # ─── 006: add export_location ───
 
-  describe '006_migrate_add_export_copy_dir' do
-    before(:context) { load File.expand_path('../scripts/006_migrate_add_export_copy_dir.rb', __dir__) }
+  describe '006_migrate_add_export_location' do
+    before(:context) { load File.expand_path('../scripts/006_migrate_add_export_location.rb', __dir__) }
 
     def migrate(name = 'test-lib')
       migrate_library(library_yaml_path(name))
     end
 
-    it 'adds a blank export_copy_dir right after the last setup key' do
+    it 'adds a blank export_location right after the last setup key' do
       write_yaml(<<~YAML)
         library_name: test-lib
         language: english
@@ -803,10 +803,10 @@ RSpec.describe 'Migration scripts' do
 
       expect(migrate).to be true
       lines = read_raw.lines.map(&:chomp)
-      expect(lines[lines.index('transcript_refinement: true') + 1]).to eq('export_copy_dir:')
+      expect(lines[lines.index('transcript_refinement: true') + 1]).to eq('export_location:')
       data = read_yaml
-      expect(data).to have_key('export_copy_dir')
-      expect(data['export_copy_dir']).to be_nil
+      expect(data).to have_key('export_location')
+      expect(data['export_location']).to be_nil
       expect(data['user_context']).to eq('The tall guy is Andrew')
     end
 
@@ -814,24 +814,24 @@ RSpec.describe 'Migration scripts' do
       write_yaml(<<~YAML)
         library_name: test-lib
         language: english
-        export_copy_dir: ~/Movies/Wedding
+        export_location: ~/Movies/Wedding
         media: []
       YAML
 
       expect(migrate).to be false
-      expect(read_yaml['export_copy_dir']).to eq('~/Movies/Wedding')
+      expect(read_yaml['export_location']).to eq('~/Movies/Wedding')
     end
 
     it 'refuses to write, without raising, when the file is malformed YAML' do
       write_yaml("library_name: test-lib\nlanguage: english\nuser_context: \"unclosed\nmedia: []\n")
       expect(migrate).to be false
-      expect(read_raw).not_to include('export_copy_dir')
+      expect(read_raw).not_to include('export_location')
     end
 
     it 'skips a file with no setup keys to anchor on' do
       write_yaml("library_name: test-lib\nmedia: []\n")
       expect(migrate).to be false
-      expect(read_yaml).not_to have_key('export_copy_dir')
+      expect(read_yaml).not_to have_key('export_location')
     end
   end
 

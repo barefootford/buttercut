@@ -51,7 +51,7 @@ Every cut exports a timeline into `libraries/[library-name]/cuts/`:
 - **Adobe Premiere Pro** → `.xml`
 - **DaVinci Resolve** → `.xml`
 
-If you've enabled it, Claude can also drop a copy on your Desktop and open the file directly in your editor after export.
+Claude also drops a copy of each export in a folder you choose (your Desktop until you pick one, or a folder of its own for each library), and if you've enabled it, opens the file directly in your editor.
 
 ## Direct XML generation
 
