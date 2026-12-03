@@ -1,17 +1,17 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Migration script: Add export_copy_dir to libraries that predate it.
+# Migration script: Add export_location to libraries that predate it.
 #
-# export_copy_dir is a library's own folder for the copy the cut skill makes
+# export_location is a library's own folder for the copy the cut skill makes
 # after each export. Blank means "follow the global setting" — exactly how a
 # library behaved before the key existed — so the migration adds it blank.
 #
 # Libraries that already have the key are left alone. The edit is textual (the
 # line goes right after the setup keys) so the rest of the file is untouched.
 #
-# Usage: ruby scripts/006_migrate_add_export_copy_dir.rb [library_name]
-#        ruby scripts/006_migrate_add_export_copy_dir.rb --all
+# Usage: ruby scripts/006_migrate_add_export_location.rb [library_name]
+#        ruby scripts/006_migrate_add_export_location.rb --all
 
 require 'date'
 require 'yaml'
@@ -26,8 +26,8 @@ def migrate_library(library_path)
 
   content = File.read(library_path, encoding: 'UTF-8')
 
-  if content.match?(/^export_copy_dir:/)
-    puts '  - Already has export_copy_dir; no change'
+  if content.match?(/^export_location:/)
+    puts '  - Already has export_location; no change'
     return false
   end
 
@@ -39,7 +39,7 @@ def migrate_library(library_path)
   end
 
   lines[anchor] = "#{lines[anchor]}\n" unless lines[anchor].end_with?("\n")
-  lines.insert(anchor + 1, "export_copy_dir:\n")
+  lines.insert(anchor + 1, "export_location:\n")
   new_content = lines.join
 
   parsed = begin
@@ -47,13 +47,13 @@ def migrate_library(library_path)
   rescue Psych::SyntaxError
     nil
   end
-  unless parsed.is_a?(Hash) && parsed.key?('export_copy_dir') && parsed['export_copy_dir'].nil?
+  unless parsed.is_a?(Hash) && parsed.key?('export_location') && parsed['export_location'].nil?
     puts '  ✗ Insert produced unexpected YAML; refusing to write'
     return false
   end
 
   File.write(library_path, new_content)
-  puts '  ✓ Added export_copy_dir (blank: follows the global setting)'
+  puts '  ✓ Added export_location (blank: follows the global setting)'
   true
 end
 
@@ -63,8 +63,8 @@ end
 
 if __FILE__ == $PROGRAM_NAME
   if ARGV.empty?
-    puts 'Usage: ruby scripts/006_migrate_add_export_copy_dir.rb [library_name]'
-    puts '       ruby scripts/006_migrate_add_export_copy_dir.rb --all'
+    puts 'Usage: ruby scripts/006_migrate_add_export_location.rb [library_name]'
+    puts '       ruby scripts/006_migrate_add_export_location.rb --all'
     exit 1
   end
 

@@ -15,13 +15,13 @@ whisper_model: small
 # higher values can exhaust RAM on smaller machines. Leave blank to use 2.
 parallel_jobs: 2
 
-# After exporting a cut, also drop a copy of the XML in export_copy_dir for easy import
-save_to_desktop_after_export: true
+# After exporting a cut, also drop a copy of the XML in export_location for easy import
+save_to_location: true
 
-# Where that copy goes. Defaults to your Desktop; set an absolute path (or one
+# Where that copy goes. Blank means your Desktop; set an absolute path (or one
 # starting with ~) to use another folder. A library can pick its own folder
-# with export_copy_dir in its library.yaml, which wins over this one.
-# export_copy_dir: ~/Desktop
+# with export_location in its library.yaml, which wins over this one.
+export_location:
 
 # Open the exported file directly in the editor after export
 # open_in_editor_after_export: true

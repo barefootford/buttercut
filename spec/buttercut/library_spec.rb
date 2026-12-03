@@ -163,6 +163,24 @@ RSpec.describe Library do
       expect(record).not_to have_key('contact_sheet')
     end
 
+    it "writes the library's own export location, blank by default" do
+      Library.create('fresh', language: 'en', editor: 'fcpx', transcript_refinement: true,
+                              media_paths: [video_path], export_location: ' ~/Projects/Wedding ')
+      expect(Library.find('fresh').export_location).to eq('~/Projects/Wedding')
+
+      Library.create('other', language: 'en', editor: 'fcpx', transcript_refinement: true, media_paths: [video_path])
+      expect(YAML.safe_load_file(File.join(libraries_root, 'other', 'library.yaml'), permitted_classes: [Date, Time]))
+        .to include('export_location' => nil)
+    end
+
+    it 'rejects a relative export location before creating anything' do
+      expect do
+        Library.create('fresh', language: 'en', editor: 'fcpx', transcript_refinement: true,
+                                media_paths: [video_path], export_location: 'exports')
+      end.to raise_error(ArgumentError, /full folder path/)
+      expect(File.exist?(File.join(libraries_root, 'fresh'))).to be(false)
+    end
+
     it 'refuses to overwrite an existing library' do
       write_library(media: [], name: 'fresh')
       expect do
@@ -712,27 +730,27 @@ RSpec.describe Library do
       expect(load_yaml['transcript_refinement']).to be(false)
     end
 
-    it 'sets and clears export_copy_dir' do
+    it 'sets and clears export_location' do
       write_library(media: [])
       lib = Library.find(library_name)
-      lib.update_metadata!(export_copy_dir: ' ~/Movies/Wedding 94 ')
-      expect(lib.export_copy_dir).to eq('~/Movies/Wedding 94')
-      lib.update_metadata!(export_copy_dir: '')
-      expect(load_yaml).to have_key('export_copy_dir')
-      expect(lib.export_copy_dir).to be_nil
+      lib.update_metadata!(export_location: ' ~/Movies/Wedding 94 ')
+      expect(lib.export_location).to eq('~/Movies/Wedding 94')
+      lib.update_metadata!(export_location: '')
+      expect(load_yaml).to have_key('export_location')
+      expect(lib.export_location).to be_nil
     end
 
-    it 'rejects a relative export_copy_dir without writing anything' do
+    it 'rejects a relative export_location without writing anything' do
       write_library(media: [], footage_summary: 'keep')
       lib = Library.find(library_name)
-      expect { lib.update_metadata!(footage_summary: 'new', export_copy_dir: 'Movies/out') }
+      expect { lib.update_metadata!(footage_summary: 'new', export_location: 'Movies/out') }
         .to raise_error(ArgumentError, /full folder path/)
       expect(load_yaml['footage_summary']).to eq('keep')
     end
 
     it "rejects another account's home (~name), which can't be resolved later" do
       write_library(media: [])
-      expect { Library.find(library_name).update_metadata!(export_copy_dir: '~Desktop') }
+      expect { Library.find(library_name).update_metadata!(export_location: '~Desktop') }
         .to raise_error(ArgumentError, /full folder path/)
     end
   end
@@ -744,54 +762,76 @@ RSpec.describe Library do
       Settings.load(path: path)
     end
 
+    # A home folder with a Desktop in it, so the Desktop default resolves the
+    # same way on every machine.
+    def with_home
+      home = File.join(libraries_root, 'home').tap { |d| FileUtils.mkdir_p(File.join(d, 'Desktop')) }
+      original = ENV.fetch('HOME', nil)
+      ENV['HOME'] = home
+      yield home
+    ensure
+      ENV['HOME'] = original
+    end
+
     let(:global_dir) { File.join(libraries_root, 'global-exports').tap { |d| FileUtils.mkdir_p(d) } }
     let(:library_exports) { File.join(libraries_root, 'shoot-folder').tap { |d| FileUtils.mkdir_p(d) } }
 
-    it "uses the library's own folder over the global one" do
-      write_library(media: [], export_copy_dir: library_exports)
-      copy = Library.find(library_name).export_copy(settings: settings("export_copy_dir: #{global_dir}\n"))
+    it "uses the library's own location over the global one" do
+      write_library(media: [], export_location: library_exports)
+      copy = Library.find(library_name).export_copy(settings: settings("export_location: #{global_dir}\n"))
       expect(copy).to eq('status' => 'copy', 'folder' => library_exports, 'error' => nil)
     end
 
-    it "copies to the library's folder even when global copies are off" do
-      write_library(media: [], export_copy_dir: library_exports)
-      copy = Library.find(library_name).export_copy(settings: settings("save_to_desktop_after_export: false\n"))
+    it "copies to the library's location even when save_to_location is off" do
+      write_library(media: [], export_location: library_exports)
+      copy = Library.find(library_name).export_copy(settings: settings("save_to_location: false\n"))
       expect(copy).to include('status' => 'copy', 'folder' => library_exports)
     end
 
-    it 'falls back to the global folder when the library has none' do
+    it 'falls back to the global location when the library has none' do
       write_library(media: [])
       copy = Library.find(library_name)
-                    .export_copy(settings: settings("save_to_desktop_after_export: true\nexport_copy_dir: #{global_dir}\n"))
+                    .export_copy(settings: settings("save_to_location: true\nexport_location: #{global_dir}\n"))
       expect(copy).to eq('status' => 'copy', 'folder' => global_dir, 'error' => nil)
     end
 
-    it 'defaults the global folder to the Desktop, expanded' do
+    it 'copies to the Desktop as the default when no location was chosen' do
       write_library(media: [])
-      copy = Library.find(library_name).export_copy(settings: settings("save_to_desktop_after_export: true\n"))
-      expect(copy['folder']).to eq(File.expand_path('~/Desktop'))
+      with_home do |home|
+        copy = Library.find(library_name).export_copy(settings: settings("save_to_location: true\n"))
+        expect(copy).to eq('status' => 'default', 'folder' => File.join(home, 'Desktop'), 'error' => nil)
+      end
+    end
+
+    it 'treats a chosen Desktop as a plain copy' do
+      write_library(media: [])
+      with_home do |home|
+        copy = Library.find(library_name).export_copy(settings: settings("export_location: '~/Desktop'\n"))
+        expect(copy).to include('status' => 'copy', 'folder' => File.join(home, 'Desktop'))
+      end
     end
 
     it 'returns no folder when copies are off and the library has none' do
       write_library(media: [])
-      copy = Library.find(library_name).export_copy(settings: settings("save_to_desktop_after_export: false\n"))
+      copy = Library.find(library_name).export_copy(settings: settings("save_to_location: false\nexport_location: #{global_dir}\n"))
       expect(copy).to eq('status' => 'off', 'folder' => nil, 'error' => nil)
     end
 
-    it 'asks when the user never answered and the library has no folder' do
+    it 'honors the old save_to_desktop_after_export: false' do
       write_library(media: [])
-      expect(Library.find(library_name).export_copy(settings: settings("whisper_model: small\n"))['status']).to eq('ask')
+      copy = Library.find(library_name).export_copy(settings: settings("save_to_desktop_after_export: false\n"))
+      expect(copy['status']).to eq('off')
     end
 
-    it 'reports a hand-edited relative global folder as an error instead of resolving it' do
+    it 'reports a hand-edited relative global location as an error instead of resolving it' do
       write_library(media: [])
-      copy = Library.find(library_name).export_copy(settings: settings("save_to_desktop_after_export: true\nexport_copy_dir: exports\n"))
+      copy = Library.find(library_name).export_copy(settings: settings("export_location: exports\n"))
       expect(copy).to include('status' => 'error', 'folder' => nil)
       expect(copy['error']).to include('libraries/settings.yaml', 'exports')
     end
 
-    it 'reports a library folder for another account (~name) as an error' do
-      write_library(media: [], export_copy_dir: '~nobody-here/Exports')
+    it 'reports a library location for another account (~name) as an error' do
+      write_library(media: [], export_location: '~nobody-here/Exports')
       copy = Library.find(library_name).export_copy(settings: settings("whisper_model: small\n"))
       expect(copy).to include('status' => 'error', 'folder' => nil)
       expect(copy['error']).to include("this library's library.yaml")
@@ -799,7 +839,7 @@ RSpec.describe Library do
 
     it 'reports a missing folder rather than creating it' do
       gone = File.join(libraries_root, 'unplugged-drive')
-      write_library(media: [], export_copy_dir: gone)
+      write_library(media: [], export_location: gone)
       copy = Library.find(library_name).export_copy(settings: settings("whisper_model: small\n"))
       expect(copy).to include('status' => 'missing', 'folder' => gone)
       expect(Dir.exist?(gone)).to be(false)

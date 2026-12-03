@@ -105,17 +105,18 @@ Ask ButterCut where the copy goes:
 ruby lib/buttercut/library.rb [library-name] export_copy
 ```
 
-It prints a `status` (plus `folder` and `error`). ButterCut has already settled which folder applies (a library's own folder beats the global one), so act on `status` alone:
+It prints a `status` (plus `folder` and `error`). ButterCut has already settled which folder applies (a library's own `export_location` beats the global one in `libraries/settings.yaml`), so act on `status` alone:
 
-- `ask` — the user was never asked. Ask whether to drop a copy of every export on the Desktop (or in a folder they name), save `save_to_desktop_after_export: true`/`false` to `libraries/settings.yaml` (and a named folder as `export_copy_dir` there), then run `export_copy` again.
-- `error` — a folder setting can't be used (`error` says which). Don't copy; tell the user in plain words and offer to fix it.
-- `off` — copying is off; skip this step.
-- `missing` — `folder` isn't there (maybe an unplugged drive). Don't create it; tell the user and offer to copy to the Desktop just this once or to change the folder. On Windows, if `folder` is the default Desktop, OneDrive may have moved it: find the real one with `powershell -NoProfile -Command "[Environment]::GetFolderPath('Desktop')"` and copy there.
 - `copy` — copy the exported XML into `folder` (this works in Git Bash on Windows too):
 
 ```bash
 cp [library xml path] "[folder]/"
 ```
+
+- `default` — nobody has picked a place yet, so `folder` is the Desktop. Copy there as above, then tell the user in one line that they can choose a default place for export copies. If they name a folder, or say the Desktop is fine, save it as the global `export_location` (see `skills/cut/export_folder.md`) so this doesn't come up again.
+- `missing` — `folder` isn't there (maybe an unplugged drive). Don't create it; tell the user and offer to copy to the Desktop just this once or to change the folder. On Windows, if `folder` is the Desktop, OneDrive may have moved it: find the real one with `powershell -NoProfile -Command "[Environment]::GetFolderPath('Desktop')"` and copy there.
+- `error` — a location setting can't be used (`error` says which). Don't copy; tell the user in plain words and offer to fix it.
+- `off` — copies are off; skip this step.
 
 The library copy stays as the canonical artifact; the copy is a convenience drop.
 

@@ -120,8 +120,12 @@ class Library
        .map(&:first)
   end
 
-  def self.create(library_name, language:, editor:, transcript_refinement:, media_paths:)
+  # export_location: this library's own folder for export copies; nil/blank
+  # follows the global one.
+  def self.create(library_name, language:, editor:, transcript_refinement:, media_paths:, export_location: nil)
     raise ArgumentError, 'library_name is required' if library_name.to_s.strip.empty?
+
+    location = Settings.folder!(export_location)
 
     dir = File.join(LIBRARIES_ROOT, library_name)
     raise ArgumentError, "library already exists: #{dir}" if File.exist?(dir)
@@ -135,7 +139,7 @@ class Library
       'language' => language,
       'editor' => editor,
       'transcript_refinement' => transcript_refinement,
-      'export_copy_dir' => nil,
+      'export_location' => location,
       'user_context' => '',
       'footage_summary' => 'No footage analyzed yet.',
       'media' => Array(media_paths).map { |path| media_record(path) }
@@ -487,30 +491,32 @@ class Library
 
   # This library's own folder for export copies (as written, ~ intact), or nil
   # when it follows the global setting.
-  def export_copy_dir = Settings.present(load_library['export_copy_dir'])
+  def export_location = Settings.present(load_library['export_location'])
 
   # Where the cut skill copies a finished export, as a JSON-ready hash. This
-  # library's export_copy_dir wins, even when global copies are off; otherwise
-  # the global folder, when copies are on. `status` is the one thing to act on:
-  #   ask     — the user was never asked about copies; ask before copying
+  # library's export_location wins, even when save_to_location is off;
+  # otherwise the global export_location (the Desktop when none is set), when
+  # save_to_location is on. `status` is the one thing to act on:
+  #   copy    — copy into `folder`
+  #   default — nobody has chosen a location yet: copy into `folder` (the
+  #             Desktop), then tell the user they can pick a default place
+  #   missing — `folder` isn't there right now (an unplugged drive?); don't create it
   #   error   — a set folder can't be used (`error` says why); don't copy
   #   off     — copies are off; skip
-  #   missing — `folder` isn't there right now (an unplugged drive?); don't create it
-  #   copy    — copy into `folder`
   def export_copy(settings: Settings.load)
-    own = export_copy_dir
-    return { 'status' => 'ask', 'folder' => nil, 'error' => nil } if own.nil? && !settings.export_copy_answered?
-
-    setting = own || (settings.export_copy_dir if settings.save_to_desktop_after_export)
+    own = export_location
+    chosen = own || settings.export_location
+    setting = own || (chosen || Settings::DEFAULT_EXPORT_LOCATION if settings.save_to_location)
     folder = setting && Settings.expand_folder(setting)
     status = if setting.nil? then 'off'
              elsif folder.nil? then 'error'
-             elsif Dir.exist?(folder) then 'copy'
-             else 'missing'
+             elsif !Dir.exist?(folder) then 'missing'
+             elsif chosen.nil? then 'default'
+             else 'copy'
              end
     error = if status == 'error'
               where = own ? "this library's library.yaml" : 'libraries/settings.yaml'
-              "export_copy_dir in #{where} isn't a full folder path (like #{Settings::FOLDER_EXAMPLE}): #{setting}"
+              "export_location in #{where} isn't a full folder path (like #{Settings::FOLDER_EXAMPLE}): #{setting}"
             end
     { 'status' => status, 'folder' => folder, 'error' => error }
   end
@@ -518,8 +524,8 @@ class Library
   # Update any subset of the editable metadata fields. Omitted (nil) fields are
   # left alone; pass `''` to clear a string field. `transcript_refinement` takes
   # a real boolean — the CLI coerces "true"/"false" before calling here.
-  def update_metadata!(footage_summary: nil, user_context: nil, language: nil, editor: nil, transcript_refinement: nil, export_copy_dir: nil)
-    copy_dir = Settings.folder!(export_copy_dir) unless export_copy_dir.nil?
+  def update_metadata!(footage_summary: nil, user_context: nil, language: nil, editor: nil, transcript_refinement: nil, export_location: nil)
+    copy_dir = Settings.folder!(export_location) unless export_location.nil?
 
     mutate do |library|
       library['footage_summary'] = footage_summary unless footage_summary.nil?
@@ -527,7 +533,7 @@ class Library
       library['language'] = language unless language.nil?
       library['editor'] = editor unless editor.nil?
       library['transcript_refinement'] = transcript_refinement unless transcript_refinement.nil?
-      library['export_copy_dir'] = copy_dir unless export_copy_dir.nil?
+      library['export_location'] = copy_dir unless export_location.nil?
     end
     self
   end
@@ -606,7 +612,7 @@ class Library
       'language' => data['language'],
       'editor' => data['editor'],
       'transcript_refinement' => data['transcript_refinement'],
-      'export_copy_dir' => data['export_copy_dir'].to_s,
+      'export_location' => data['export_location'].to_s,
       'user_context' => data['user_context'].to_s,
       'footage_summary' => data['footage_summary'].to_s,
       'media_count' => meds.size
@@ -830,7 +836,7 @@ if __FILE__ == $PROGRAM_NAME
       <name> incomplete_media                         — JSON array of incomplete clips
       <name> unsupported_media                        — JSON array of entries whose extension no editor imports natively
       <name> verify_media                             — JSON report: media paths still resolve? On missing/phantom, read skills/cut/missing_footage.md
-      <name> export_copy                              — JSON: where to copy a finished export (status/folder/error); the library's export_copy_dir beats the global one
+      <name> export_copy                              — JSON: where to copy a finished export (status/folder/error); the library's export_location beats the global one
       <name> pending <field>                          — JSON array of clips still missing one field (only types the field applies to)
       <name> ready                                    — exits 0 if every clip is ready for roughcut, 1 otherwise
       <name> field_path <field> <clip>                — canonical path for a clip's artifact (e.g. summary → summaries/summary_<clip>.md)
@@ -845,7 +851,7 @@ if __FILE__ == $PROGRAM_NAME
   EXTENSION_USAGE = Library::EXTENSION_COMMANDS.values.map { |command| "#{command[:usage]}\n" }.join
 
   REST_USAGE = <<~USAGE
-      <name> update_metadata <key> <value...>         — set footage_summary, user_context, language, editor, transcript_refinement, or export_copy_dir
+      <name> update_metadata <key> <value...>         — set footage_summary, user_context, language, editor, transcript_refinement, or export_location
       <name> complete <field> <files>                 — mark files done for one field
       <name> reset <field> [<field>...]               — wipe one or more phases
       <name> reset_all                                — factory reset: wipe every field (incl. legacy visual_transcripts) + clear metadata (language, editor, transcript_refinement, footage_summary, user_context)
@@ -854,9 +860,9 @@ if __FILE__ == $PROGRAM_NAME
 
     <field>: transcript | contact_sheet | summary
     <files>: one filename per argument (quote names containing spaces or commas)
-    <key>:   footage_summary | user_context | language | editor | transcript_refinement | export_copy_dir
+    <key>:   footage_summary | user_context | language | editor | transcript_refinement | export_location
              (editor: fcpx|premiere|resolve; transcript_refinement: true|false;
-              export_copy_dir: a full folder path, or "" to follow the global setting)
+              export_location: a full folder path, or "" to follow the global setting)
 
     Library.create is not exposed via the CLI (kwarg-heavy). From bash:
       ruby -e "require_relative 'lib/buttercut/library'; \\
@@ -971,7 +977,7 @@ if __FILE__ == $PROGRAM_NAME
       key, *value_parts = rest
       raise ArgumentError, 'update_metadata requires <key> <value>' if key.nil? || value_parts.empty?
 
-      allowed_keys = %w[footage_summary user_context language editor transcript_refinement export_copy_dir]
+      allowed_keys = %w[footage_summary user_context language editor transcript_refinement export_location]
       raise ArgumentError, "unknown metadata key: #{key} (expected #{allowed_keys.join(', ')})" unless allowed_keys.include?(key)
 
       value = value_parts.join(' ')

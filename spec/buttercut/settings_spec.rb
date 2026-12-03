@@ -65,22 +65,27 @@ RSpec.describe Settings do
   end
 
   describe 'export copy' do
-    it 'copies to the Desktop by default' do
+    it 'saves copies by default, with no location chosen' do
       with_settings("whisper_model: small\n") do |s|
-        expect(s.save_to_desktop_after_export).to be(true)
-        expect(s.export_copy_dir).to eq('~/Desktop')
+        expect(s.save_to_location).to be(true)
+        expect(s.export_location).to be_nil
       end
     end
 
-    it 'reads a configured folder and an explicit off' do
-      with_settings("save_to_desktop_after_export: false\nexport_copy_dir: ~/Movies/Exports\n") do |s|
-        expect(s.save_to_desktop_after_export).to be(false)
-        expect(s.export_copy_dir).to eq('~/Movies/Exports')
+    it 'reads a configured location and an explicit off' do
+      with_settings("save_to_location: false\nexport_location: ~/Movies/Exports\n") do |s|
+        expect(s.save_to_location).to be(false)
+        expect(s.export_location).to eq('~/Movies/Exports')
       end
     end
 
-    it 'falls back to the Desktop when the folder is blank' do
-      with_settings("export_copy_dir:\n") { |s| expect(s.export_copy_dir).to eq('~/Desktop') }
+    it 'treats a blank location as not chosen' do
+      with_settings("export_location:\n") { |s| expect(s.export_location).to be_nil }
+    end
+
+    it 'reads the pre-December 2026 save_to_desktop_after_export key when save_to_location is absent' do
+      with_settings("save_to_desktop_after_export: false\n") { |s| expect(s.save_to_location).to be(false) }
+      with_settings("save_to_desktop_after_export: false\nsave_to_location: true\n") { |s| expect(s.save_to_location).to be(true) }
     end
 
     it 'accepts absolute and home folders but not relative or ~name ones' do
@@ -97,11 +102,6 @@ RSpec.describe Settings do
       expect(Settings.folder!('  ')).to be_nil
       expect { Settings.folder!('exports', name: 'Export copy folder') }
         .to raise_error(ArgumentError, /\AExport copy folder must be a full folder path, like ~\/Movies\/Exports/)
-    end
-
-    it 'knows whether the user has answered the copy question' do
-      with_settings("whisper_model: small\n") { |s| expect(s.export_copy_answered?).to be(false) }
-      with_settings("save_to_desktop_after_export: false\n") { |s| expect(s.export_copy_answered?).to be(true) }
     end
   end
 end
