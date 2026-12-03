@@ -76,8 +76,9 @@ jobs:
           bundler-cache: true     # exercises the x64-mingw-ucrt lockfile platform
 
       - name: Install pinned ffmpeg into dependencies/ (drawtext filter + ffprobe)
-        # Same script as the macOS job: on Windows it fetches gyan.dev's pinned
-        # essentials build, so the specs run the exact binaries users get.
+        # Same script as the macOS job: on Windows it fetches Gyan's pinned
+        # essentials build (from its GitHub mirror), so the specs run the exact
+        # binaries users get.
         shell: bash
         run: bash scripts/install_ffmpeg.sh
 
