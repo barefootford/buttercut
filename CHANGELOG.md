@@ -6,6 +6,9 @@ ButterCut has no version numbers. Changes ship as they're finished, and this fil
 
 ## December 2026
 
+### New
+- Choose where ButterCut drops the copy of each export: the Desktop as before, any folder you like for every library, or a folder of its own for each library (such as the shoot's project folder). A library's own folder wins.
+
 ### Fixed
 - Fixed Windows setup failing to download FFmpeg.
 

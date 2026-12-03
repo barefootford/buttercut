@@ -18,6 +18,7 @@ class Settings
   PATH = File.expand_path('../../libraries/settings.yaml', __dir__)
 
   DEFAULT_PARALLEL_JOBS = 2 # WhisperX is RAM-hungry; 2 is the safe default.
+  DEFAULT_EXPORT_COPY_DIR = '~/Desktop'
 
   # What the user told us to do with error reports. Absent from settings.yaml
   # means we haven't asked yet — the report-bug skill asks and writes it.
@@ -46,6 +47,19 @@ class Settings
     value
   end
 
+  # Copy each export to a second folder for easy import? The key predates the
+  # folder setting, hence "desktop" in its name; the copy goes to
+  # #export_copy_dir. On unless the user turned it off.
+  def save_to_desktop_after_export = boolean('save_to_desktop_after_export', default: true)
+
+  # False only for a settings.yaml that predates the copy question — the cut
+  # skill asks the user once and writes the answer.
+  def export_copy_answered? = !@data['save_to_desktop_after_export'].nil?
+
+  # Where that copy goes by default, unexpanded (~ intact). A library's own
+  # export_copy_dir overrides it (Library#export_copy).
+  def export_copy_dir = present(@data['export_copy_dir']) || DEFAULT_EXPORT_COPY_DIR
+
   # Opt-in flags for features still in testing, as a name→bool map. Which
   # features exist is the edition's business — Settings only stores and reports.
   def beta_features
@@ -73,6 +87,15 @@ class Settings
   end
 
   private
+
+  def present(value) = (s = value.to_s.strip).empty? ? nil : s
+
+  def boolean(key, default:)
+    value = @data[key]
+    return default if value.nil?
+
+    truthy?(value)
+  end
 
   # A hand-written flag: on for any spelling of "on"; "off", "0", a blank, or a
   # word it doesn't know all read as off. The one vocabulary for settings.yaml

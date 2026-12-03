@@ -135,6 +135,7 @@ class Library
       'language' => language,
       'editor' => editor,
       'transcript_refinement' => transcript_refinement,
+      'export_copy_dir' => nil,
       'user_context' => '',
       'footage_summary' => 'No footage analyzed yet.',
       'media' => Array(media_paths).map { |path| media_record(path) }
@@ -484,16 +485,54 @@ class Library
   def footage_summary = load_library['footage_summary'].to_s
   def editor = load_library['editor']
 
+  # This library's own folder for export copies (as written, ~ intact), or nil
+  # when it follows the global setting.
+  def export_copy_dir
+    dir = load_library['export_copy_dir'].to_s.strip
+    dir unless dir.empty?
+  end
+
+  # Where the cut skill copies a finished export, as a JSON-ready hash:
+  #   folder — absolute path, or nil when copying is off
+  #   from   — 'library' (this library's export_copy_dir wins) or 'settings'
+  #   exists — whether that folder is there right now (a drive can be unplugged)
+  #   ask    — the user was never asked about copies; ask before copying
+  def export_copy(settings: Settings.load)
+    own = export_copy_dir
+    folder, from = if own then [own, 'library']
+                   elsif settings.save_to_desktop_after_export then [settings.export_copy_dir, 'settings']
+                   end
+    folder &&= File.expand_path(folder)
+    {
+      'folder' => folder,
+      'from' => from,
+      'exists' => !folder.nil? && Dir.exist?(folder),
+      'ask' => own.nil? && !settings.export_copy_answered?
+    }
+  end
+
+  # Folder settings must be absolute or start with ~, so they never depend on
+  # the directory ButterCut happens to run from. Blank clears.
+  def self.validate_folder!(value, name: 'export_copy_dir')
+    dir = value.to_s.strip
+    return if dir.empty? || dir.start_with?('~') || File.absolute_path?(dir)
+
+    raise ArgumentError, "#{name} must be a full folder path (starting with / or ~), got: #{value}"
+  end
+
   # Update any subset of the editable metadata fields. Omitted (nil) fields are
   # left alone; pass `''` to clear a string field. `transcript_refinement` takes
   # a real boolean — the CLI coerces "true"/"false" before calling here.
-  def update_metadata!(footage_summary: nil, user_context: nil, language: nil, editor: nil, transcript_refinement: nil)
+  def update_metadata!(footage_summary: nil, user_context: nil, language: nil, editor: nil, transcript_refinement: nil, export_copy_dir: nil)
+    Library.validate_folder!(export_copy_dir) unless export_copy_dir.nil?
+
     mutate do |library|
       library['footage_summary'] = footage_summary unless footage_summary.nil?
       library['user_context'] = user_context unless user_context.nil?
       library['language'] = language unless language.nil?
       library['editor'] = editor unless editor.nil?
       library['transcript_refinement'] = transcript_refinement unless transcript_refinement.nil?
+      library['export_copy_dir'] = export_copy_dir.strip.empty? ? nil : export_copy_dir.strip unless export_copy_dir.nil?
     end
     self
   end
@@ -572,6 +611,7 @@ class Library
       'language' => data['language'],
       'editor' => data['editor'],
       'transcript_refinement' => data['transcript_refinement'],
+      'export_copy_dir' => data['export_copy_dir'].to_s,
       'user_context' => data['user_context'].to_s,
       'footage_summary' => data['footage_summary'].to_s,
       'media_count' => meds.size
@@ -795,6 +835,7 @@ if __FILE__ == $PROGRAM_NAME
       <name> incomplete_media                         — JSON array of incomplete clips
       <name> unsupported_media                        — JSON array of entries whose extension no editor imports natively
       <name> verify_media                             — JSON report: media paths still resolve? On missing/phantom, read skills/cut/missing_footage.md
+      <name> export_copy                              — JSON: where to copy a finished export (folder/from/exists/ask); the library's export_copy_dir beats the global one
       <name> pending <field>                          — JSON array of clips still missing one field (only types the field applies to)
       <name> ready                                    — exits 0 if every clip is ready for roughcut, 1 otherwise
       <name> field_path <field> <clip>                — canonical path for a clip's artifact (e.g. summary → summaries/summary_<clip>.md)
@@ -809,7 +850,7 @@ if __FILE__ == $PROGRAM_NAME
   EXTENSION_USAGE = Library::EXTENSION_COMMANDS.values.map { |command| "#{command[:usage]}\n" }.join
 
   REST_USAGE = <<~USAGE
-      <name> update_metadata <key> <value...>         — set footage_summary, user_context, language, editor, or transcript_refinement
+      <name> update_metadata <key> <value...>         — set footage_summary, user_context, language, editor, transcript_refinement, or export_copy_dir
       <name> complete <field> <files>                 — mark files done for one field
       <name> reset <field> [<field>...]               — wipe one or more phases
       <name> reset_all                                — factory reset: wipe every field (incl. legacy visual_transcripts) + clear metadata (language, editor, transcript_refinement, footage_summary, user_context)
@@ -818,8 +859,9 @@ if __FILE__ == $PROGRAM_NAME
 
     <field>: transcript | contact_sheet | summary
     <files>: one filename per argument (quote names containing spaces or commas)
-    <key>:   footage_summary | user_context | language | editor | transcript_refinement
-             (editor: fcpx|premiere|resolve; transcript_refinement: true|false)
+    <key>:   footage_summary | user_context | language | editor | transcript_refinement | export_copy_dir
+             (editor: fcpx|premiere|resolve; transcript_refinement: true|false;
+              export_copy_dir: a full folder path, or "" to follow the global setting)
 
     Library.create is not exposed via the CLI (kwarg-heavy). From bash:
       ruby -e "require_relative 'lib/buttercut/library'; \\
@@ -900,6 +942,8 @@ if __FILE__ == $PROGRAM_NAME
       puts JSON.pretty_generate(library.unsupported_media)
     when 'verify_media'
       puts JSON.pretty_generate(library.verify_media)
+    when 'export_copy'
+      puts JSON.pretty_generate(library.export_copy)
     when 'pending'
       field, = rest
       raise ArgumentError, 'pending requires <field>' if field.nil?
@@ -932,7 +976,7 @@ if __FILE__ == $PROGRAM_NAME
       key, *value_parts = rest
       raise ArgumentError, 'update_metadata requires <key> <value>' if key.nil? || value_parts.empty?
 
-      allowed_keys = %w[footage_summary user_context language editor transcript_refinement]
+      allowed_keys = %w[footage_summary user_context language editor transcript_refinement export_copy_dir]
       raise ArgumentError, "unknown metadata key: #{key} (expected #{allowed_keys.join(', ')})" unless allowed_keys.include?(key)
 
       value = value_parts.join(' ')

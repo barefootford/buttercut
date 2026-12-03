@@ -63,4 +63,29 @@ RSpec.describe Settings do
       end
     end
   end
+
+  describe 'export copy' do
+    it 'copies to the Desktop by default' do
+      with_settings("whisper_model: small\n") do |s|
+        expect(s.save_to_desktop_after_export).to be(true)
+        expect(s.export_copy_dir).to eq('~/Desktop')
+      end
+    end
+
+    it 'reads a configured folder and an explicit off' do
+      with_settings("save_to_desktop_after_export: false\nexport_copy_dir: ~/Movies/Exports\n") do |s|
+        expect(s.save_to_desktop_after_export).to be(false)
+        expect(s.export_copy_dir).to eq('~/Movies/Exports')
+      end
+    end
+
+    it 'falls back to the Desktop when the folder is blank' do
+      with_settings("export_copy_dir:\n") { |s| expect(s.export_copy_dir).to eq('~/Desktop') }
+    end
+
+    it 'knows whether the user has answered the copy question' do
+      with_settings("whisper_model: small\n") { |s| expect(s.export_copy_answered?).to be(false) }
+      with_settings("save_to_desktop_after_export: false\n") { |s| expect(s.export_copy_answered?).to be(true) }
+    end
+  end
 end

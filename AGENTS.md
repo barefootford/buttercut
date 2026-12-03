@@ -42,6 +42,7 @@ Known migration triggers (match each to a `scripts/NNN_migrate_*.rb` script via 
 
 - `editor` missing (added February 2026)
 - `transcript_refinement` missing (added April 2026; missing means "predates the feature, default to `false`" — NOT the template default of `true`)
+- `export_copy_dir` missing (added December 2026; blank means "follow the global folder")
 - `footage_summary` missing OR old name `footage_description` present (renamed April 2026)
 - video entries with `summary` missing (added April 2026; missing means "todo", default to empty string)
 - video entries with `transcript_path` / `visual_transcript_path` (renamed to `transcript` / `visual_transcript` in December 2025)
@@ -119,7 +120,7 @@ ButterCut runs on macOS (primary) and Windows 10/11 — on Windows through Claud
 - `templates/` - Library and project templates
 - `dependencies/` - Optional static ffmpeg/ffprobe binaries (gitignored). `lib/buttercut/media_tools.rb` resolves binaries here first, then falls back to PATH; if a binary is in neither place it raises a clear error pointing at the `setup` skill.
 - `libraries/` - Working directory for user's video projects (gitignored)
-- `libraries/settings.yaml` - User settings (editor, whisper_model, backups_dir) — created from template on first library setup
+- `libraries/settings.yaml` - User settings (editor, whisper_model, backups_dir, export_copy_dir) — created from template on first library setup. A library's own `export_copy_dir` in its library.yaml beats the global one.
 - Library backups default to `~/Documents/buttercut-video-editor-backups` (outside the repo, override with `backups_dir` in `libraries/settings.yaml`)
 
 ## Design Philosophy

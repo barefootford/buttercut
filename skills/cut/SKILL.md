@@ -98,25 +98,35 @@ ruby lib/buttercut/export.rb --editor resolve_legacy libraries/[library-name]/cu
 
 Otherwise leave it alone: don't offer it proactively or use it by default.
 
-## 7. Copy File to Desktop (if enabled)
-Check `libraries/settings.yaml` for `save_to_desktop_after_export`:
-1. If the key is `true`, copy the exported XML to `~/Desktop/` so it's easy to grab and import into the editor.
-2. If the key is `false`, skip this step.
-3. If the key is missing, ask the user whether to drop a copy of every export on the Desktop, save their answer (`true`/`false`) to `libraries/settings.yaml`, then act on it.
+## 7. Copy the Export (if enabled)
+Ask ButterCut where the copy goes:
 
 ```bash
-cp [library xml path] ~/Desktop/
+ruby lib/buttercut/library.rb [library-name] export_copy
 ```
 
-The library copy stays as the canonical artifact; the desktop copy is a convenience drop.
+It prints `folder`, `from`, `exists`, and `ask`. The library's own folder (`export_copy_dir` in library.yaml, `from: library`) wins over the global one (`export_copy_dir` in `libraries/settings.yaml`, which defaults to the Desktop).
 
-(That command works in Git Bash on Windows too. If `~/Desktop` doesn't exist — OneDrive sometimes relocates it — find the real one with `powershell -NoProfile -Command "[Environment]::GetFolderPath('Desktop')"` and copy there.)
+1. If `ask` is `true`, the user was never asked: ask whether to drop a copy of every export on the Desktop (or in a folder they name), save `save_to_desktop_after_export: true`/`false` to `libraries/settings.yaml`, save a named folder as `export_copy_dir` there too, then run `export_copy` again.
+2. If `folder` is `null`, copying is off — skip this step.
+3. If `exists` is `false`, don't create the folder (it may be an unplugged drive). Tell the user, and offer to copy to the Desktop just this once or to change the folder.
+4. Otherwise copy the exported XML there:
+
+```bash
+cp [library xml path] "[folder]/"
+```
+
+The library copy stays as the canonical artifact; the copy is a convenience drop.
+
+When the user asks for exports to go to a particular folder, ask whether they mean just this library or every library. For this library: `ruby lib/buttercut/library.rb [library-name] update_metadata export_copy_dir "/full/path"` (`""` puts it back on the global folder). For every library: set `export_copy_dir` in `libraries/settings.yaml` (and `save_to_desktop_after_export: true`). Paths must be absolute or start with `~`.
+
+(That command works in Git Bash on Windows too. If the folder is the default `~/Desktop` and it doesn't exist — OneDrive sometimes relocates it — find the real one with `powershell -NoProfile -Command "[Environment]::GetFolderPath('Desktop')"` and copy there.)
 
 ## 8. Backup Library
 Run the `backup-library` skill. This snapshots the entire library directory so progress can be restored if needed.
 
 ## 9. Report Results
-Surface the path to the XML — the library path, or the desktop path if that's enabled. For roughcuts, also include very abbreviated editorial notes from the sub-agent's return message; small fixes you can do directly in the YAML and re-export without another sub-agent. **Do not include the YAML path** — it's an internal build artifact, not something the user opens.
+Surface the path to the XML — the copy from step 7 if it made one, otherwise the library path. For roughcuts, also include very abbreviated editorial notes from the sub-agent's return message; small fixes you can do directly in the YAML and re-export without another sub-agent. **Do not include the YAML path** — it's an internal build artifact, not something the user opens.
 
 Include the one-line import instruction for the editor used:
 
@@ -155,7 +165,7 @@ explorer /select,"$(cygpath -w "[xml path]")"
 
 (Explorer often exits with code 1 even when it worked — don't treat that as a failure.) Then tell them "I've highlighted the exported file in Explorer — in __application_name__, use the import menu from above to bring it in."
 
-Use the desktop copy path if step 7 placed one there; otherwise use the library path.
+Use the copy step 7 made, if it made one; otherwise use the library path.
 
 
 ## Guidelines

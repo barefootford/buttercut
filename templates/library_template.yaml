@@ -5,6 +5,7 @@ last_updated: [YYYY-MM-DD]
 language: english
 editor: # preferred video editor: fcpx, premiere, or resolve
 transcript_refinement: true # on by default; set false to skip the AI transcript review step
+export_copy_dir: # folder this library's exports get copied to; blank follows export_copy_dir in libraries/settings.yaml
 user_context: ""
 # Whenever you ask the user questions about the library, save a summarized version here.
 # ie; The man wearing the dark blue long sleeve shirt is "Andrew". The small brown dog is "Sammy". This footage was shot over one evening.
