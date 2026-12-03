@@ -4,6 +4,11 @@ What's new in ButterCut, newest first.
 
 ButterCut has no version numbers. Changes ship as they're finished, and this file groups them by month: add each line under the current month's heading, and start a new heading when the month changes. Entries before September 2026 were numbered releases; where a month had several, each carries the date it shipped.
 
+## December 2026
+
+### Fixed
+- Fixed Windows setup failing to download FFmpeg.
+
 ## November 2026
 
 ### Changed

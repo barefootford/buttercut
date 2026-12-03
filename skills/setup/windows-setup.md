@@ -186,7 +186,7 @@ For all changes to take effect, tell the user to fully restart whatever they're 
 ## Troubleshooting
 
 - **`winget` not found**: Install "App Installer" from the Microsoft Store (ships with Windows 10 1809+ / all Windows 11), or download installers directly: rubyinstaller.org (Ruby+Devkit 3.3), python.org (3.12)
-- **FFmpeg download fails**: The build server may be briefly down — re-run `bash scripts/install_ffmpeg.sh`, and check https://www.gyan.dev/ffmpeg/builds/ in a browser
+- **FFmpeg download fails**: GitHub may be briefly down — re-run `bash scripts/install_ffmpeg.sh`, and check https://github.com/GyanD/codexffmpeg/releases in a browser
 - **FFmpeg SHA-256 mismatch**: Re-run `bash scripts/install_ffmpeg.sh` once (a corrupted download is possible); if it persists, stop and tell the user — do not install the binary anyway
 - **`drawtext` missing**: A PATH ffmpeg without drawtext is probably being used because the `dependencies/` copy is missing — run `bash scripts/install_ffmpeg.sh`
 - **Tool installed but not found**: PATH is read when the app starts — fully quit and reopen Claude Desktop (or open a new terminal)

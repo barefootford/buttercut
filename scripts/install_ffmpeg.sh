@@ -17,9 +17,12 @@
 #   Windows https://www.gyan.dev/ffmpeg/builds — the "essentials" release
 #           build (the same vendor behind winget's Gyan.FFmpeg and Chocolatey's
 #           ffmpeg package; one of the two Windows providers ffmpeg.org lists).
-#           One zip holds both tools. To bump: pick a versioned package there,
-#           update WIN_VERSION, download the zip, and replace the checksum
-#           (cross-check against the published <url>.sha256).
+#           One zip holds both tools. Downloaded from Gyan's GitHub mirror
+#           (GyanD/codexffmpeg), which keeps every release: gyan.dev/packages
+#           only serves the newest, so a pin there 404s once a new one ships.
+#           To bump: pick a release on the mirror, update VERSION, download the
+#           zip, and replace the checksum (cross-check against gyan.dev's
+#           published <url>.sha256 while that version is current).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -113,7 +116,7 @@ else
   # Git Bash has no unzip, and its `tar` is GNU tar (no zip support); System32's
   # bsdtar reads zip. Both tools ship in one archive under <build>/bin/.
   bundle="ffmpeg-${VERSION}-essentials_build"
-  url="https://www.gyan.dev/ffmpeg/builds/packages/${bundle}.zip"
+  url="https://github.com/GyanD/codexffmpeg/releases/download/${VERSION}/${bundle}.zip"
   win_tar="$(cygpath -u "${SYSTEMROOT:-C:/Windows}")/System32/tar.exe"
 
   echo "Downloading ffmpeg + ffprobe ${VERSION} (Windows x64)..."
