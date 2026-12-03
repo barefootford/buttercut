@@ -784,6 +784,53 @@ RSpec.describe 'Migration scripts' do
 
   # ─── migrate_all.rb orchestrator ───
 
+  # ─── 006: add export_copy_dir ───
+
+  describe '006_migrate_add_export_copy_dir' do
+    before(:context) { load File.expand_path('../scripts/006_migrate_add_export_copy_dir.rb', __dir__) }
+
+    def migrate(name = 'test-lib')
+      migrate_library(library_yaml_path(name))
+    end
+
+    it 'adds a blank export_copy_dir right after the last setup key' do
+      write_yaml(<<~YAML)
+        library_name: test-lib
+        language: english
+        editor: fcpx
+        transcript_refinement: true
+        user_context: "The tall guy is Andrew"
+        media: []
+      YAML
+
+      expect(migrate).to be true
+      lines = read_raw.lines.map(&:chomp)
+      expect(lines[lines.index('transcript_refinement: true') + 1]).to eq('export_copy_dir:')
+      data = read_yaml
+      expect(data).to have_key('export_copy_dir')
+      expect(data['export_copy_dir']).to be_nil
+      expect(data['user_context']).to eq('The tall guy is Andrew')
+    end
+
+    it 'leaves a library that already has a folder alone' do
+      write_yaml(<<~YAML)
+        library_name: test-lib
+        language: english
+        export_copy_dir: ~/Movies/Wedding
+        media: []
+      YAML
+
+      expect(migrate).to be false
+      expect(read_yaml['export_copy_dir']).to eq('~/Movies/Wedding')
+    end
+
+    it 'skips a file with no setup keys to anchor on' do
+      write_yaml("library_name: test-lib\nmedia: []\n")
+      expect(migrate).to be false
+      expect(read_yaml).not_to have_key('export_copy_dir')
+    end
+  end
+
   describe 'migrate_all' do
     let(:script_path) { File.expand_path('../scripts/migrate_all.rb', __dir__) }
     let(:repo_root) { File.expand_path('..', __dir__) }
