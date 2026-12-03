@@ -105,13 +105,13 @@ Ask ButterCut where the copy goes:
 ruby lib/buttercut/library.rb [library-name] export_copy
 ```
 
-It prints `folder`, `from`, `exists`, `ask`, and `error`. The library's own folder (`export_copy_dir` in library.yaml, `from: library`) wins over the global one (`export_copy_dir` in `libraries/settings.yaml`, which defaults to the Desktop), and is used even when global copies are off.
+It prints a `status` (plus `folder` and `error`). ButterCut has already settled which folder applies (a library's own folder beats the global one), so act on `status` alone:
 
-1. If `ask` is `true`, the user was never asked: ask whether to drop a copy of every export on the Desktop (or in a folder they name), save `save_to_desktop_after_export: true`/`false` to `libraries/settings.yaml`, save a named folder as `export_copy_dir` there too, then run `export_copy` again.
-2. If `error` is set, a folder setting can't be used (usually a hand-edited path that isn't a full path). Don't copy; tell the user in plain words and offer to fix it.
-3. If `folder` is `null`, copying is off — skip this step.
-4. If `exists` is `false`, don't create the folder (it may be an unplugged drive). Tell the user, and offer to copy to the Desktop just this once or to change the folder.
-5. Otherwise copy the exported XML there:
+- `ask` — the user was never asked. Ask whether to drop a copy of every export on the Desktop (or in a folder they name), save `save_to_desktop_after_export: true`/`false` to `libraries/settings.yaml` (and a named folder as `export_copy_dir` there), then run `export_copy` again.
+- `error` — a folder setting can't be used (`error` says which). Don't copy; tell the user in plain words and offer to fix it.
+- `off` — copying is off; skip this step.
+- `missing` — `folder` isn't there (maybe an unplugged drive). Don't create it; tell the user and offer to copy to the Desktop just this once or to change the folder. On Windows, if `folder` is the default Desktop, OneDrive may have moved it: find the real one with `powershell -NoProfile -Command "[Environment]::GetFolderPath('Desktop')"` and copy there.
+- `copy` — copy the exported XML into `folder` (this works in Git Bash on Windows too):
 
 ```bash
 cp [library xml path] "[folder]/"
@@ -119,9 +119,7 @@ cp [library xml path] "[folder]/"
 
 The library copy stays as the canonical artifact; the copy is a convenience drop.
 
-When the user asks for exports to go to a particular folder, ask whether they mean just this library or every library. For this library: `ruby lib/buttercut/library.rb [library-name] update_metadata export_copy_dir "/full/path"` (`""` puts it back on the global folder). For every library: set `export_copy_dir` in `libraries/settings.yaml` (and `save_to_desktop_after_export: true`), writing the path in single quotes (`export_copy_dir: '~/Movies/Exports'`); on Windows use the `C:/Users/...` form. Libraries with their own folder keep using it, so if the user wants copies to stop (or all go to one place), check `export_copy` for their libraries and clear the per-library folders they mean. Paths must be absolute or start with `~/`.
-
-(That command works in Git Bash on Windows too. If the folder is the default `~/Desktop` and it doesn't exist — OneDrive sometimes relocates it — find the real one with `powershell -NoProfile -Command "[Environment]::GetFolderPath('Desktop')"` and copy there.)
+When the user asks to change where copies go (or to stop them), read `skills/cut/export_folder.md` and follow it.
 
 ## 8. Backup Library
 Run the `backup-library` skill. This snapshots the entire library directory so progress can be restored if needed.

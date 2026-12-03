@@ -487,59 +487,39 @@ class Library
 
   # This library's own folder for export copies (as written, ~ intact), or nil
   # when it follows the global setting.
-  def export_copy_dir
-    dir = load_library['export_copy_dir'].to_s.strip
-    dir unless dir.empty?
-  end
+  def export_copy_dir = Settings.present(load_library['export_copy_dir'])
 
-  FOLDER_EXAMPLE = '~/Movies/Exports' # shown in folder-setting errors
-
-  # Where the cut skill copies a finished export, as a JSON-ready hash:
-  #   folder — absolute path, or nil when copying is off or the setting is broken
-  #   from   — 'library' (this library's export_copy_dir wins, even when global
-  #            copies are off) or 'settings'
-  #   exists — whether that folder is there right now (a drive can be unplugged)
-  #   ask    — the user was never asked about copies; ask before copying
-  #   error  — why a set folder can't be used (a hand-edited relative path), or nil
+  # Where the cut skill copies a finished export, as a JSON-ready hash. This
+  # library's export_copy_dir wins, even when global copies are off; otherwise
+  # the global folder, when copies are on. `status` is the one thing to act on:
+  #   ask     — the user was never asked about copies; ask before copying
+  #   error   — a set folder can't be used (`error` says why); don't copy
+  #   off     — copies are off; skip
+  #   missing — `folder` isn't there right now (an unplugged drive?); don't create it
+  #   copy    — copy into `folder`
   def export_copy(settings: Settings.load)
     own = export_copy_dir
-    setting, from = if own then [own, 'library']
-                    elsif settings.save_to_desktop_after_export then [settings.export_copy_dir, 'settings']
-                    end
-    folder = setting && Library.expand_folder(setting)
-    error = if setting && folder.nil?
-              where = from == 'library' ? "this library's library.yaml" : 'libraries/settings.yaml'
-              "export_copy_dir in #{where} isn't a full folder path (like #{FOLDER_EXAMPLE}): #{setting}"
+    return { 'status' => 'ask', 'folder' => nil, 'error' => nil } if own.nil? && !settings.export_copy_answered?
+
+    setting = own || (settings.export_copy_dir if settings.save_to_desktop_after_export)
+    folder = setting && Settings.expand_folder(setting)
+    status = if setting.nil? then 'off'
+             elsif folder.nil? then 'error'
+             elsif Dir.exist?(folder) then 'copy'
+             else 'missing'
+             end
+    error = if status == 'error'
+              where = own ? "this library's library.yaml" : 'libraries/settings.yaml'
+              "export_copy_dir in #{where} isn't a full folder path (like #{Settings::FOLDER_EXAMPLE}): #{setting}"
             end
-    {
-      'folder' => folder,
-      'from' => from,
-      'exists' => !folder.nil? && Dir.exist?(folder),
-      'ask' => own.nil? && !settings.export_copy_answered?,
-      'error' => error
-    }
-  end
-
-  # Folder settings must be absolute or under the home folder, so they never
-  # depend on the directory ButterCut happens to run from. Blank clears.
-  def self.validate_folder!(value, name: 'export_copy_dir')
-    return if value.to_s.strip.empty? || Settings.folder_path?(value)
-
-    raise ArgumentError, "#{name} must be a full folder path, like #{FOLDER_EXAMPLE} (got: #{value})"
-  end
-
-  # A folder setting as an absolute path, or nil when it can't be resolved.
-  def self.expand_folder(value)
-    Settings.folder_path?(value) ? File.expand_path(value.to_s.strip) : nil
-  rescue ArgumentError # e.g. ~ with no HOME
-    nil
+    { 'status' => status, 'folder' => folder, 'error' => error }
   end
 
   # Update any subset of the editable metadata fields. Omitted (nil) fields are
   # left alone; pass `''` to clear a string field. `transcript_refinement` takes
   # a real boolean — the CLI coerces "true"/"false" before calling here.
   def update_metadata!(footage_summary: nil, user_context: nil, language: nil, editor: nil, transcript_refinement: nil, export_copy_dir: nil)
-    Library.validate_folder!(export_copy_dir) unless export_copy_dir.nil?
+    copy_dir = Settings.folder!(export_copy_dir) unless export_copy_dir.nil?
 
     mutate do |library|
       library['footage_summary'] = footage_summary unless footage_summary.nil?
@@ -547,7 +527,7 @@ class Library
       library['language'] = language unless language.nil?
       library['editor'] = editor unless editor.nil?
       library['transcript_refinement'] = transcript_refinement unless transcript_refinement.nil?
-      library['export_copy_dir'] = export_copy_dir.strip.empty? ? nil : export_copy_dir.strip unless export_copy_dir.nil?
+      library['export_copy_dir'] = copy_dir unless export_copy_dir.nil?
     end
     self
   end
@@ -850,7 +830,7 @@ if __FILE__ == $PROGRAM_NAME
       <name> incomplete_media                         — JSON array of incomplete clips
       <name> unsupported_media                        — JSON array of entries whose extension no editor imports natively
       <name> verify_media                             — JSON report: media paths still resolve? On missing/phantom, read skills/cut/missing_footage.md
-      <name> export_copy                              — JSON: where to copy a finished export (folder/from/exists/ask); the library's export_copy_dir beats the global one
+      <name> export_copy                              — JSON: where to copy a finished export (status/folder/error); the library's export_copy_dir beats the global one
       <name> pending <field>                          — JSON array of clips still missing one field (only types the field applies to)
       <name> ready                                    — exits 0 if every clip is ready for roughcut, 1 otherwise
       <name> field_path <field> <clip>                — canonical path for a clip's artifact (e.g. summary → summaries/summary_<clip>.md)
