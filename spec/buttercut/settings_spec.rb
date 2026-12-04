@@ -89,7 +89,7 @@ RSpec.describe Settings do
     end
 
     it 'accepts absolute and home folders but not relative or ~name ones' do
-      expect(Settings.folder_path?('/Volumes/Shoot')).to be(true)
+      expect(Settings.folder_path?(File.expand_path('/Volumes/Shoot'))).to be(true) # C:/Volumes/Shoot on Windows
       expect(Settings.folder_path?('~')).to be(true)
       expect(Settings.folder_path?('~/Movies/Exports')).to be(true)
       expect(Settings.folder_path?('exports')).to be(false)
